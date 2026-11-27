@@ -1583,3 +1583,5 @@ renderHistory();
 
 renderFunctions();
 
+// Store calculation history
+let calculationHistory = [];
