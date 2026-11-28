@@ -518,5 +518,76 @@ button:active {
 
         gap: 15px;
     }
+}
 
+
+/* =========================================
+   CUSTOM FUNCTION MANAGEMENT
+========================================= */
+
+.function-item {
+    background: #0f172a;
+    padding: 12px;
+    border-radius: 10px;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    gap: 10px;
+
+    animation: slideIn 0.4s ease;
+}
+
+.function-description {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.function-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 7px;
+    margin-left: 10px;
+}
+
+.function-item button {
+    padding: 7px 10px;
+    color: white;
+    font-size: 13px;
+}
+
+.edit-function-btn {
+    background: #2563eb;
+}
+
+.delete-function-btn {
+    background: #ef4444;
+}
+
+.cancel-function {
+    width: 100%;
+    margin-top: 8px;
+    background: #475569;
+    color: white;
+}
+
+.function-feedback {
+    min-height: 18px;
+    margin-top: 8px;
+    font-size: 13px;
+    color: #86efac;
+}
+
+.function-feedback.error {
+    color: #fca5a5;
+}
+
+.function-feedback.success {
+    color: #86efac;
+}
+
+[hidden] {
+    display: none !important;
 }

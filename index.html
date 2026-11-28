@@ -121,9 +121,28 @@
                     placeholder="Expression (example: x*x)"
                 >
 
-                <button id="saveFunctionBtn" class="save-function">
+                <button
+                    id="saveFunctionBtn"
+                    class="save-function"
+                    type="button"
+                >
                     Save Function
                 </button>
+
+                <button
+                    id="cancelEditFunctionBtn"
+                    class="cancel-function"
+                    type="button"
+                    hidden
+                >
+                    Cancel Edit
+                </button>
+
+                <p
+                    id="functionFeedback"
+                    class="function-feedback"
+                    aria-live="polite"
+                ></p>
 
 
                 <h3>My Functions</h3>
