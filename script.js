@@ -55,7 +55,7 @@ function loadStorage(key, fallback) {
 
 let history = loadStorage("calculatorHistory", []);
 let customFunctions = loadStorage("customFunctions", {});
-
+let editingFunctionName = null;
 if (!Array.isArray(history)) {
     history = [];
 }
@@ -1042,32 +1042,122 @@ function escapeRegex(text) {
    24. CUSTOM FUNCTION EVENTS
    ========================================================= */
 
-if (saveFunctionBtn) {
 
+/* =========================================================
+   24. CUSTOM FUNCTION EVENTS
+   ========================================================= */
+
+const cancelEditFunctionBtn = document.getElementById(
+    "cancelEditFunctionBtn"
+);
+
+const functionFeedback = document.getElementById(
+    "functionFeedback"
+);
+
+if (saveFunctionBtn) {
     saveFunctionBtn.addEventListener(
         "click",
         saveCustomFunction
+    );
+}
+
+if (cancelEditFunctionBtn) {
+    cancelEditFunctionBtn.addEventListener(
+        "click",
+        cancelFunctionEdit
+    );
+}
+
+
+/* =========================================================
+   25. DISPLAY FUNCTION FEEDBACK
+   ========================================================= */
+
+function showFunctionFeedback(message, isError = false) {
+
+    if (!functionFeedback) {
+        if (message) alert(message);
+        return;
+    }
+
+    functionFeedback.textContent = message;
+
+    functionFeedback.classList.toggle(
+        "error",
+        isError
+    );
+
+    functionFeedback.classList.toggle(
+        "success",
+        !isError && Boolean(message)
     );
 
 }
 
 
 /* =========================================================
-   25. SAVE CUSTOM FUNCTION
+   26. RESET FUNCTION FORM
+   ========================================================= */
+
+function resetFunctionForm() {
+
+    functionNameInput.value = "";
+
+    functionParameterInput.value = "x";
+
+    functionExpressionInput.value = "";
+
+    editingFunctionName = null;
+
+    saveFunctionBtn.textContent = "Save Function";
+
+    if (cancelEditFunctionBtn) {
+        cancelEditFunctionBtn.hidden = true;
+    }
+
+}
+
+
+/* =========================================================
+   27. CANCEL FUNCTION EDIT
+   ========================================================= */
+
+function cancelFunctionEdit() {
+
+    resetFunctionForm();
+
+    showFunctionFeedback("Edit cancelled.");
+
+}
+
+
+/* =========================================================
+   28. SAVE / UPDATE CUSTOM FUNCTION
    ========================================================= */
 
 function saveCustomFunction() {
 
-    const name = functionNameInput.value.trim().toLowerCase();
+    const name = functionNameInput.value
+        .trim()
+        .toLowerCase();
 
-    const parameter = functionParameterInput.value.trim().toLowerCase();
+    const parameter = functionParameterInput.value
+        .trim()
+        .toLowerCase();
 
-    const expression = functionExpressionInput.value.trim();
+    const expression = functionExpressionInput.value
+        .trim();
 
+
+    // Check empty fields
 
     if (!name || !parameter || !expression) {
 
-        alert("Please fill all fields.");
+        showFunctionFeedback(
+            "Please fill in all fields.",
+            true
+        );
 
         return;
 
@@ -1078,7 +1168,10 @@ function saveCustomFunction() {
 
     if (!isIdentifier(name)) {
 
-        alert("Invalid function name.");
+        showFunctionFeedback(
+            "Invalid function name. Use letters, numbers and underscores.",
+            true
+        );
 
         return;
 
@@ -1089,21 +1182,61 @@ function saveCustomFunction() {
 
     if (!isIdentifier(parameter)) {
 
-        alert("Invalid parameter name.");
+        showFunctionFeedback(
+            "Invalid parameter name.",
+            true
+        );
 
         return;
 
     }
 
 
-    // Reserved names
+    // Check reserved parameter names
 
     if (
-        scientificFunctions[name] ||
-        constants[name] !== undefined
+        Object.prototype.hasOwnProperty.call(
+            scientificFunctions,
+            parameter
+        ) ||
+        Object.prototype.hasOwnProperty.call(
+            constants,
+            parameter
+        ) ||
+        Object.prototype.hasOwnProperty.call(
+            customFunctions,
+            parameter
+        )
     ) {
 
-        alert("This name is reserved.");
+        showFunctionFeedback(
+            "This parameter name is reserved.",
+            true
+        );
+
+        return;
+
+    }
+
+
+    // Check reserved function names
+
+    if (
+        Object.prototype.hasOwnProperty.call(
+            scientificFunctions,
+            name
+        ) ||
+        Object.prototype.hasOwnProperty.call(
+            constants,
+            name
+        ) ||
+        name === "x"
+    ) {
+
+        showFunctionFeedback(
+            "This function name is reserved.",
+            true
+        );
 
         return;
 
@@ -1112,40 +1245,81 @@ function saveCustomFunction() {
 
     if (name === parameter) {
 
-        alert("Function name and parameter must be different.");
+        showFunctionFeedback(
+            "Function name and parameter must be different.",
+            true
+        );
 
         return;
 
     }
 
 
-    // Prevent overwriting existing built-in variables
+    const oldName = editingFunctionName;
 
-    if (name === "x") {
+    const isEditing = oldName !== null;
 
-        alert("This function name is reserved.");
+
+    // Prevent duplicate function names
+
+    if (
+        isEditing &&
+        name !== oldName &&
+        Object.prototype.hasOwnProperty.call(
+            customFunctions,
+            name
+        )
+    ) {
+
+        showFunctionFeedback(
+            "A function with this name already exists.",
+            true
+        );
 
         return;
 
     }
 
 
-    const previousFunction = customFunctions[name];
+    if (
+        !isEditing &&
+        Object.prototype.hasOwnProperty.call(
+            customFunctions,
+            name
+        )
+    ) {
+
+        showFunctionFeedback(
+            "Function already exists. Edit it instead.",
+            true
+        );
+
+        return;
+
+    }
 
 
-    // Temporarily register function for validation
+    // Keep old values in case validation fails
+
+    const previousTargetFunction = customFunctions[name];
+
+    const previousOldFunction = isEditing
+        ? customFunctions[oldName]
+        : undefined;
+
+
+    // Temporarily register the function for validation
 
     customFunctions[name] = {
 
         parameter: parameter,
+
         expression: expression
 
     };
 
 
     try {
-
-        // Validate the expression
 
         evaluateExpression(
             expression,
@@ -1154,35 +1328,103 @@ function saveCustomFunction() {
 
     } catch (error) {
 
-        if (previousFunction) {
-            customFunctions[name] = previousFunction;
+        if (previousTargetFunction) {
+
+            customFunctions[name] = previousTargetFunction;
+
         } else {
+
             delete customFunctions[name];
+
         }
 
-        alert("Invalid function expression: " + error.message);
+        if (isEditing && oldName !== name) {
+
+            customFunctions[oldName] = previousOldFunction;
+
+        }
+
+        showFunctionFeedback(
+            "Invalid function expression: " + error.message,
+            true
+        );
 
         return;
 
     }
 
 
-    // Save permanently
+    // Remove the old function if its name changed
 
-    saveStorage("customFunctions", customFunctions);
+    if (isEditing && oldName !== name) {
+
+        delete customFunctions[oldName];
+
+    }
 
 
-    functionNameInput.value = "";
-    functionParameterInput.value = "";
-    functionExpressionInput.value = "";
+    // Save function in browser storage
+
+    saveStorage(
+        "customFunctions",
+        customFunctions
+    );
+
+
+    resetFunctionForm();
 
     renderFunctions();
+
+
+    showFunctionFeedback(
+        isEditing
+            ? `Function '${name}' updated successfully.`
+            : `Function '${name}' saved successfully.`
+    );
 
 }
 
 
 /* =========================================================
-   26. RENDER CUSTOM FUNCTIONS
+   29. EDIT CUSTOM FUNCTION
+   ========================================================= */
+
+function startFunctionEdit(name) {
+
+    const func = customFunctions[name];
+
+    if (!func) return;
+
+
+    editingFunctionName = name;
+
+    functionNameInput.value = name;
+
+    functionParameterInput.value = func.parameter;
+
+    functionExpressionInput.value = func.expression;
+
+
+    saveFunctionBtn.textContent = "Update Function";
+
+    if (cancelEditFunctionBtn) {
+
+        cancelEditFunctionBtn.hidden = false;
+
+    }
+
+
+    showFunctionFeedback(
+        `Editing '${name}'. Update the fields and save, or cancel.`
+    );
+
+    functionNameInput.focus();
+
+}
+
+
+/* =========================================================
+   30. RENDER CUSTOM FUNCTIONS
    ========================================================= */
 
 function renderFunctions() {
@@ -1194,11 +1436,14 @@ function renderFunctions() {
     const names = Object.keys(customFunctions);
 
 
+    // Display message if no functions exist
+
     if (names.length === 0) {
 
         const empty = document.createElement("p");
 
         empty.className = "empty-message";
+
         empty.textContent = "No custom functions yet.";
 
         functionList.appendChild(empty);
@@ -1217,37 +1462,104 @@ function renderFunctions() {
         div.className = "function-item";
 
 
+        // Function description
+
         const text = document.createElement("span");
+
+        text.className = "function-description";
 
         text.textContent =
             `${name}(${func.parameter}) = ${func.expression}`;
 
 
+        // Action buttons container
+
+        const actions = document.createElement("div");
+
+        actions.className = "function-actions";
+
+
+        // EDIT BUTTON
+
+        const editBtn = document.createElement("button");
+
+        editBtn.type = "button";
+
+        editBtn.className = "edit-function-btn";
+
+        editBtn.textContent = "Edit";
+
+        editBtn.addEventListener("click", event => {
+
+            event.stopPropagation();
+
+            startFunctionEdit(name);
+
+        });
+
+
+        // DELETE BUTTON
+
         const deleteBtn = document.createElement("button");
 
-        deleteBtn.textContent = "Delete";
+        deleteBtn.type = "button";
 
+        deleteBtn.className = "delete-function-btn";
+
+        deleteBtn.textContent = "Delete";
 
         deleteBtn.addEventListener("click", event => {
 
             event.stopPropagation();
 
+            if (
+                !confirm(
+                    `Delete the custom function '${name}'?`
+                )
+            ) return;
+
+
             delete customFunctions[name];
 
-            saveStorage("customFunctions", customFunctions);
+
+            if (editingFunctionName === name) {
+
+                resetFunctionForm();
+
+            }
+
+
+            saveStorage(
+                "customFunctions",
+                customFunctions
+            );
 
             renderFunctions();
+
+            showFunctionFeedback(
+                `Function '${name}' deleted.`
+            );
 
         });
 
 
+        // Add buttons
+
+        actions.appendChild(editBtn);
+
+        actions.appendChild(deleteBtn);
+
+
+        // Add description and buttons
+
         div.appendChild(text);
-        div.appendChild(deleteBtn);
+
+        div.appendChild(actions);
 
 
-        // Insert function into calculator
+        // Click description to use function
 
-        div.addEventListener("click", () => {
+        text.addEventListener("click", () => {
 
             display.value += `${name}(`;
 
@@ -1261,6 +1573,7 @@ function renderFunctions() {
     });
 
 }
+
 
 
 /* =========================================================
